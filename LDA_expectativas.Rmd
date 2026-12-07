@@ -1,0 +1,864 @@
+---
+title: "Untitled"
+author: ""
+date: "06/06/24"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE)
+```
+
+#Projeto Expectativa LDA IC
+# 14/03/24
+
+
+# Importação da Base ------------------------------------------------------
+```{r}
+library(readxl)
+base<-read_xlsx("LDA_expectativas.xlsx")
+```
+
+# Arrumação da base -------------------------------------------------------
+```{r}
+library(tidyverse)
+
+base_reduzida <- tibble(line = 1:383, text = base$Expectativa)
+
+base_df <- base_reduzida %>% 
+  filter(!is.na(text)) %>% 
+  select(line,text)
+```
+
+
+#PRÉ-PROCESSAMENTO
+
+# Tokenização -------------------------------------------------------
+```{r}
+expectativa_token <- base_df %>% 
+  unnest_tokens(output = word, 
+                input = text,
+                token = "words") %>%
+  count(line, word, sort = TRUE, name = "count") %>%
+  ungroup()
+```
+
+#Remoção de stopwords - nova listagem ------------------------------------------
+```{r}
+# Base de stopwords produzida para o artigo BPC. 
+library(readr)
+stopwords_expectativa<-read_csv("stopwords_pt_expectativa.txt",col_names = "word")
+
+#Foram adicionadas as palavras a seguir após análise do Corpus do artigo Expectativas como palavras válidas: 
+palavras_validas<- c('bem','boa','boas','bom','bons','exemplo','exemplos','grande','grupo','dúvida','máximo','nível','possível','possivelmente','posso','questão','sabem','sabe','trabalho','viagem','não','muito','muitos','muita','muitas')%>% 
+as_tibble_col(column_name="word")
+
+#Remoção das palavras válidas da lista de stopwords
+stopwords_expectativa<-anti_join(stopwords_expectativa,palavras_validas,by="word")
+
+#Remoção de palavras que se encontram no corpus Expectativa
+stopword_artigo<-c("NA","na","espero","expectativa","expectativas","disciplina","matéria","então","vou","acho","achei","ache") %>% 
+  as_tibble_col(column_name="word")
+
+stopwords_expectativa<-full_join(stopwords_expectativa,stopword_artigo,by="word")
+
+expectativa_token<-anti_join(expectativa_token,stopwords_expectativa, by="word")
+
+#Remoção do NA da pré-pandemia n=19 e números
+expectativa_token<-expectativa_token %>% 
+  filter(!is.na(word)) %>% 
+  filter(!grepl("\\d", word))
+```
+
+
+#Padronização pela substituição das palavras equivalentes ------------------
+Essa etapa foi realizada visando uma melhoria do processo de contagem das palavras de modo a reduzir variações nos termos relacionadas com a flexão de gênero e número, ou ainda minimizar eventuais diferenças morfológicas de palavras com o mesmo significado semântico.
+
+```{r}
+expectativa_token$word<-gsub("acadêmico","acadêmica",expectativa_token$word)
+
+expectativa_token$word<-gsub("acessivel","acessível",expectativa_token$word)
+
+expectativa_token$word<-gsub("adaptei","adaptar",expectativa_token$word)
+
+expectativa_token$word<-gsub("agregue","agregar",expectativa_token$word)
+
+expectativa_token$word<-gsub("ajud\\w*\\b","ajudar",expectativa_token$word)
+
+expectativa_token$word<-gsub("altas","alta",expectativa_token$word)
+
+expectativa_token$word<-gsub("alunos","aluno",expectativa_token$word)
+
+expectativa_token$word<-gsub("analisars","analisar",expectativa_token$word)
+
+expectativa_token$word<-gsub("análise","analisar",expectativa_token$word)
+
+expectativa_token$word<-gsub("animada","animado",expectativa_token$word)
+
+expectativa_token$word<-gsub("ansiosa","ansioso",expectativa_token$word)
+
+expectativa_token$word<-gsub("aprova\\w*\\b","aprovação",expectativa_token$word)
+
+expectativa_token$word<-gsub("aplic\\w*\\b","aplicar",expectativa_token$word)
+
+expectativa_token$word<-gsub("aprend\\w*\\b","aprender",expectativa_token$word)
+
+expectativa_token$word<-gsub("apresentados","apresentar",expectativa_token$word)
+
+expectativa_token$word<-gsub("assimilação","assimilar",expectativa_token$word)
+
+expectativa_token$word<-gsub("assimilada","assimilar",expectativa_token$word)
+
+expectativa_token$word<-gsub("assuntos","assunto",expectativa_token$word)
+
+expectativa_token$word<-gsub("aulas","aula",expectativa_token$word)
+
+expectativa_token$word<-gsub("auxiliarão","auxiliar",expectativa_token$word)
+
+expectativa_token$word<-gsub("auxílio","auxiliar",expectativa_token$word)
+
+expectativa_token$word<-gsub("boas","boa",expectativa_token$word)
+
+expectativa_token$word<-gsub("boas","boa",expectativa_token$word)
+
+expectativa_token$word<-gsub("bom","boa",expectativa_token$word)
+
+expectativa_token$word<-gsub("bons","boa",expectativa_token$word)
+
+expectativa_token$word<-gsub("bases","base",expectativa_token$word)
+
+expectativa_token$word<-gsub("básica","básico",expectativa_token$word)
+
+expectativa_token$word<-gsub("básicas","básico",expectativa_token$word)
+
+expectativa_token$word<-gsub("básicos","básico",expectativa_token$word)
+
+expectativa_token$word<-gsub("calculos","cálculos",expectativa_token$word)
+
+expectativa_token$word<-gsub("certa","certo",expectativa_token$word)
+
+expectativa_token$word<-gsub("colocam","colocar",expectativa_token$word)
+
+expectativa_token$word<-gsub("colocando","colocar",expectativa_token$word)
+
+expectativa_token$word<-gsub("conseg\\w*\\b","conseguir",expectativa_token$word)
+
+expectativa_token$word<-gsub("consig\\w*\\b","conseguir",expectativa_token$word)
+
+expectativa_token$word<-gsub("científica","científico",expectativa_token$word)
+
+expectativa_token$word<-gsub("científicos","científico",expectativa_token$word)
+
+expectativa_token$word<-gsub("científicas","científico",expectativa_token$word)
+
+expectativa_token$word<-gsub("clara","claro",expectativa_token$word)
+
+expectativa_token$word<-gsub("complexidades","complexa",expectativa_token$word)
+
+expectativa_token$word<-gsub("complicada","complicado",expectativa_token$word)
+
+expectativa_token$word<-gsub("compreen\\w*\\b","compreender",expectativa_token$word)
+
+expectativa_token$word<-gsub("conhec\\w*\\b","conhecimento",expectativa_token$word)
+
+expectativa_token$word<-gsub("conheço","conhecimento",expectativa_token$word)
+
+expectativa_token$word<-gsub("condizentes","condizente",expectativa_token$word)
+
+expectativa_token$word<-gsub("conaeguir","conseguir",expectativa_token$word)
+
+expectativa_token$word<-gsub("consider\\w*\\b","considerar",expectativa_token$word)
+
+expectativa_token$word<-gsub("conteudo","conteúdo",expectativa_token$word, fixed = TRUE)
+
+expectativa_token$word<-gsub("conteúdos","conteúdo",expectativa_token$word, fixed = TRUE)
+
+expectativa_token$word<-gsub("correções","correção",expectativa_token$word)
+
+expectativa_token$word<-gsub("curesei","cursar",expectativa_token$word)
+
+expectativa_token$word<-gsub("dasafiante","desafio",expectativa_token$word)
+
+expectativa_token$word<-gsub("decisão","decisões",expectativa_token$word)
+
+expectativa_token$word<-gsub("desempenhar","desempenho",expectativa_token$word)
+
+expectativa_token$word<-gsub("dedic\\w*\\b","dedicação",expectativa_token$word)
+
+expectativa_token$word<-gsub("didáticos","didática",expectativa_token$word)
+
+expectativa_token$word<-gsub("diferentes","diferente",expectativa_token$word)
+
+expectativa_token$word<-gsub("dinamica","dinâmica",expectativa_token$word)
+
+expectativa_token$word<-gsub("dificuldades","dificuldade",expectativa_token$word)
+
+expectativa_token$word<-gsub("difícil","dificuldade",expectativa_token$word)
+
+expectativa_token$word<-gsub("dificil","dificuldade",expectativa_token$word)
+
+expectativa_token$word<-gsub("disciplinas","disciplina",expectativa_token$word)
+
+expectativa_token$word<-gsub("dúvidas","dúvida",expectativa_token$word)
+
+expectativa_token$word<-gsub("duvida","dúvidas",expectativa_token$word)
+
+expectativa_token$word<-gsub("duvid\\w*\\b","dúvida",expectativa_token$word)
+
+expectativa_token$word<-gsub("enconteúdo","conteúdo",expectativa_token$word)
+
+expectativa_token$word<-gsub("entend\\w*\\b","entender",expectativa_token$word)
+
+expectativa_token$word<-gsub("estat\\w*\\b","estatística",expectativa_token$word)
+
+expectativa_token$word<-gsub("estud\\w*\\b","estudo",expectativa_token$word)
+
+expectativa_token$word<-gsub("ensinado","ensino",expectativa_token$word)
+
+expectativa_token$word<-gsub("equilibradas","equilibrar",expectativa_token$word)
+
+expectativa_token$word<-gsub("esforços","esforço",expectativa_token$word)
+
+expectativa_token$word<-gsub("execução","executar",expectativa_token$word)
+
+expectativa_token$word<-gsub("exercícios","exercício",expectativa_token$word)
+
+expectativa_token$word<-gsub("exerço","exercer",expectativa_token$word)
+
+expectativa_token$word<-gsub("exigente","exigir",expectativa_token$word)
+
+expectativa_token$word<-gsub("exija","exigir",expectativa_token$word)
+
+expectativa_token$word<-gsub("experiências","experiência",expectativa_token$word)
+
+expectativa_token$word<-gsub("explica\\w*\\b","explicação",expectativa_token$word)
+
+expectativa_token$word<-gsub("expliquem","explicação",expectativa_token$word)
+
+expectativa_token$word<-gsub("expliquem","explicação",expectativa_token$word)
+
+expectativa_token$word<-gsub("facilidade","facilitar",expectativa_token$word)
+
+expectativa_token$word<-gsub("facilitando","facilitar",expectativa_token$word)
+
+expectativa_token$word<-gsub("fal\\w*\\b","falar",expectativa_token$word)
+
+expectativa_token$word<-gsub("ferramentas","ferramenta",expectativa_token$word)
+
+expectativa_token$word<-gsub("fica","ficar",expectativa_token$word)
+
+expectativa_token$word<-gsub("ficou","ficar",expectativa_token$word)
+
+expectativa_token$word<-gsub("foco","focar",expectativa_token$word)
+
+expectativa_token$word<-gsub("formaçao","formar",expectativa_token$word)
+
+expectativa_token$word<-gsub("formacao","formação",expectativa_token$word)
+
+expectativa_token$word<-gsub("formação","formar",expectativa_token$word)
+
+expectativa_token$word<-gsub("formulação","formular",expectativa_token$word)
+
+expectativa_token$word<-gsub("futu\\w*\\b","futuro",expectativa_token$word)
+
+expectativa_token$word<-gsub("gost\\w*\\b","gostar",expectativa_token$word)
+
+expectativa_token$word<-gsub("imaginando","imaginar",expectativa_token$word)
+
+expectativa_token$word<-gsub("imagino","imaginar",expectativa_token$word)
+
+expectativa_token$word<-gsub("importância","importante",expectativa_token$word)
+
+expectativa_token$word<-gsub("ingressei","ingressar",expectativa_token$word)
+
+expectativa_token$word<-gsub("ingresso","ingressar",expectativa_token$word)
+
+expectativa_token$word<-gsub("interessada","interesse",expectativa_token$word)
+
+expectativa_token$word<-gsub("interessante","interesse",expectativa_token$word)
+
+expectativa_token$word<-gsub("introdutórios","introdução",expectativa_token$word)
+
+expectativa_token$word<-gsub("levando","levar",expectativa_token$word)
+
+expectativa_token$word<-gsub("limitações","limite",expectativa_token$word)
+
+expectativa_token$word<-gsub("maneiras","maneira",expectativa_token$word)
+
+expectativa_token$word<-gsub("matériais","material",expectativa_token$word)
+
+expectativa_token$word<-gsub("materia","matéria",expectativa_token$word)
+
+expectativa_token$word<-gsub("matérias","matéria",expectativa_token$word)
+
+expectativa_token$word<-gsub("matemáticas","matemática",expectativa_token$word)
+
+expectativa_token$word<-gsub("matémática","matemática",expectativa_token$word)
+
+expectativa_token$word<-gsub("médio","média",expectativa_token$word)
+
+expectativa_token$word<-gsub("melhor\\w*\\b","melhor",expectativa_token$word)
+
+expectativa_token$word<-gsub("necess\\w*\\b","necessário",expectativa_token$word)
+
+expectativa_token$word<-gsub("noções","noção",expectativa_token$word)
+
+expectativa_token$word<-gsub("notas","nota",expectativa_token$word)
+
+expectativa_token$word<-gsub("objetiva","objetivo",expectativa_token$word)
+
+expectativa_token$word<-gsub("obtidos","obter",expectativa_token$word)
+
+expectativa_token$word<-gsub("organização","organizar",expectativa_token$word)
+
+expectativa_token$word<-gsub("organizada","organizar",expectativa_token$word)
+
+expectativa_token$word<-gsub("ótimos","ótimo", expectativa_token$word)
+
+expectativa_token$word<-gsub("ótima","ótimo",expectativa_token$word)
+
+expectativa_token$word<-gsub("ótimo","ótima",expectativa_token$word)
+
+expectativa_token$word<-gsub("percentile","percentil",expectativa_token$word)
+
+expectativa_token$word<-gsub("pessoal","pessoa",expectativa_token$word)
+
+expectativa_token$word<-gsub("pesquisas","pesquisa",expectativa_token$word)
+
+expectativa_token$word<-gsub("pessoas","pessoa",expectativa_token$word)
+
+expectativa_token$word<-gsub("profes\\w*\\b","professor",expectativa_token$word)
+
+expectativa_token$word<-gsub("\\bprof\\b","professor",expectativa_token$word)
+
+expectativa_token$word<-gsub("profis\\w*\\b","profissional",expectativa_token$word)
+
+expectativa_token$word<-gsub("problemas","problema",expectativa_token$word)
+
+expectativa_token$word<-gsub("positivas","positiva",expectativa_token$word)
+
+expectativa_token$word<-gsub("possibilidades","possibilidade",expectativa_token$word)
+
+expectativa_token$word<-gsub("possibilita","possibilidade",expectativa_token$word)
+
+expectativa_token$word<-gsub("possíveis","possível",expectativa_token$word)
+
+expectativa_token$word<-gsub("possívelmente","possível",expectativa_token$word)
+
+expectativa_token$word<-gsub("possívies","possível",expectativa_token$word)
+
+expectativa_token$word<-gsub("possivel","possível",expectativa_token$word)
+
+expectativa_token$word<-gsub("posteiores","posterior",expectativa_token$word)
+
+expectativa_token$word<-gsub("preci\\w*\\b","precisar",expectativa_token$word)
+
+expectativa_token$word<-gsub("preocupada","preocupação",expectativa_token$word)
+
+expectativa_token$word<-gsub("produção","produzir",expectativa_token$word)
+
+expectativa_token$word<-gsub("provas","prova",expectativa_token$word)
+
+expectativa_token$word<-gsub("proveitosa","proveito",expectativa_token$word)
+
+expectativa_token$word<-gsub("quantitativa","quantitativo",expectativa_token$word)
+
+expectativa_token$word<-gsub("quantitativos","quantitativo",expectativa_token$word)
+
+expectativa_token$word<-gsub("nao","não",expectativa_token$word)
+
+expectativa_token$word<-gsub("receosa","receio",expectativa_token$word)
+
+expectativa_token$word<-gsub("remota","remoto",expectativa_token$word)
+
+expectativa_token$word<-gsub("reprovei","reprovar",expectativa_token$word)
+
+expectativa_token$word<-gsub("resoluções","resolução",expectativa_token$word)
+
+expectativa_token$word<-gsub("realiz\\w*\\b","realizar",expectativa_token$word)
+
+expectativa_token$word<-gsub("salas","sala",expectativa_token$word)
+
+expectativa_token$word<-gsub("satisfatória","satisfatório",expectativa_token$word)
+
+expectativa_token$word<-gsub("segura","seguro",expectativa_token$word)
+
+expectativa_token$word<-gsub("superá","superar",expectativa_token$word)
+
+expectativa_token$word<-gsub("técnicas","técnico",expectativa_token$word)
+
+expectativa_token$word<-gsub("termine","terminar",expectativa_token$word)
+
+expectativa_token$word<-gsub("término","terminar",expectativa_token$word)
+
+expectativa_token$word<-gsub("tipos","tipo",expectativa_token$word)
+
+expectativa_token$word<-gsub("tire","tirar",expectativa_token$word)
+
+expectativa_token$word<-gsub("traalho","trabalhar",expectativa_token$word)
+
+expectativa_token$word<-gsub("tranqui\\w*\\b","tranquila",expectativa_token$word)
+
+expectativa_token$word<-gsub("usá","usar",expectativa_token$word)
+
+expectativa_token$word<-gsub("usando","usar",expectativa_token$word)
+
+expectativa_token$word<-gsub("use","usar",expectativa_token$word)
+
+expectativa_token$word<-gsub("uso","usar",expectativa_token$word)
+
+expectativa_token$word<-gsub("utilização","utilizar",expectativa_token$word)
+
+expectativa_token$word<-gsub("vista","visto",expectativa_token$word)
+
+```
+
+
+# Wordcloud
+```{r data_wordcloud}
+library(wordcloud)
+library(RColorBrewer)
+library(wordcloud2)
+library(wesanderson)
+library(pals)
+
+
+data_wordcloud<-expectativa_token %>% 
+  group_by(word) %>% 
+    count(word) %>% 
+  mutate(word=reorder(word,n)) 
+```
+
+
+#Nuvem de palavras
+```{r cloud_traditional}
+
+# https://rpubs.com/SulmanKhan/437587
+
+
+library(wordcloud)
+
+set.seed(1234) 
+wordcloud(words = data_wordcloud$word, freq = data_wordcloud$n, 
+            min.freq = 2,
+            scale=c(3,.5),     # Set min and max scale
+            max.words=200,
+            random.order=FALSE, # Words in decreasing freq
+            rot.per=0.35,# % of vertical words
+            use.r.layout=TRUE,
+            col=c("#0B775E", "#35274A" ,"#A42820", "#5F5647", "#9B110E", "#3F5151", "#4E2A1E", "#550307", "#0C1707", "#354823", "#1E1E1E"))
+
+          
+
+
+# saveWidget(w1, "w1.html", selfcontained = F)
+# webshot("w1.html", "w1.png", delay = 120, vwidth = 2000, vheight = 2000)
+
+#Pastel1,Dark2,Set1
+
+
+  
+```
+
+
+```{r wordcloud2_0, eval=FALSE}
+
+library(wesanderson)
+
+set.seed(1234)
+pal=wes_palette("BottleRocket1")
+colors <- rep(pal, length.out = nrow(data_wordcloud))
+wordcloud2(data_wordcloud,
+               size =0.5, #this value shows aprender
+               minSize = 2, 
+               gridSize =  3,
+           #fontWeight = 'bold',
+               shape = "circle",
+               #minRotation = -pi/2, 
+              #maxRotation = -pi/2,
+               shuffle = FALSE,
+               ellipticity = 0.3, 
+               color = colors)
+
+```
+
+
+
+# MATRIZ TERMO DOCUMENTO - DTM --------------------------------------------
+Agora transformamos o objeto anterior com os tokens para a representação matricial M por N que representará a frequência das palavras nas respostas, onde as linhas  M representam as respostas e as colunas N são as palavras, e os valores são as frequências das palavras. 
+
+```{r dtm}
+# Transformar em o dataframe expectativa token em  DocumentTermMatrix
+expectativa_dtm <- expectativa_token %>%
+  cast_dtm(
+    document = line,
+    term = word,
+    value = count)
+
+#Características do expectativa_dtm
+text2map::dtm_stats(expectativa_dtm)
+
+#Criação da matriz para visualir a dtm
+dtm_matrix <- as.matrix(expectativa_dtm)
+
+```
+
+# ESTRATÉGIAS PARA SELEÇÃO DE K  ----------------------------------------------
+
+#  1- Package ldatuning
+
+https://rpubs.com/siri/ldatuning
+
+#minimization: Arun2010 CaoJuan2009 
+#maximization:Deveaud2014 Griffiths2004 
+
+
+```{r ldatuning}
+
+
+library("ldatuning")
+
+result <- FindTopicsNumber(
+  expectativa_dtm,
+  topics = seq(from = 2, to = 10, by = 1),
+  metrics = c("Griffiths2004", "CaoJuan2009", "Arun2010", "Deveaud2014"),
+  method = "Gibbs",
+  control = list(seed = 123),
+  mc.cores = 2L,
+  verbose = TRUE
+)
+
+# Table of Results
+result
+
+# Show all metrics
+FindTopicsNumber_plot(result)
+
+
+
+
+
+```
+
+
+# 2 - Package topicmodels
+
+Perplexity is a measure of model's "surprise" at the data.Smaller values are better.
+
+```{r}
+
+# Estimate the number of topics
+num_topics <- 2:10  # Range of topic numbers to try
+perplexity_scores <- numeric(length(num_topics))
+
+for (i in seq_along(num_topics)) {
+  lda_model <- LDA(expectativa_dtm, k = num_topics[i])
+  topic_words <- get_terms(lda_model, 10)  # Extract top 10 words for each topic
+  # Calculate perplexity score
+  perplexity_scores[i] <- topicmodels::perplexity(lda_model)
+}
+
+# Plot coherence scores
+plot(num_topics, perplexity_scores, type = "b", xlab = "Number of Topics", ylab = "perplexity Score")
+
+perplexity_scores
+
+```
+
+# 3 - Log-likelihood
+Likelihood - measure of how plausible model parameters are given the data
+Taking a logarithm makes calculations easier
+All values are negative: when x<1, log(x) < 0
+Numerical optimization - search for the largest log-likelihood
+E.g. −100 is better than −105
+Function logLik returns log-likelihood of an LDA model
+
+
+```{r}
+
+# Estimate the number of topics
+num_topics <- 2:10  # Range of topic numbers to try
+loglik <- numeric(length(num_topics))
+
+for (i in seq_along(num_topics)) {
+  lda_model <- LDA(expectativa_dtm, k = num_topics[i])
+  
+  # Calculate coherence score
+  loglik[i] <- topicmodels::logLik(lda_model)
+}
+
+# Plot 
+plot(num_topics, loglik, type = "b", xlab = "Number of Topics", ylab = "log-likelihood")
+
+
+```
+
+
+# Métricas de Qualidade dos tópicos ----------------------------------------------
+# Coerência e Exlcusividade
+```{r}
+# https://cran.r-project.org/web/packages/topicdoc/readme/README.html
+# https://mallet.cs.umass.edu/diagnostics.php
+library(topicdoc)
+diag_lda_v1 <- topic_diagnostics(
+              lda_v1,
+              expectativa_dtm)
+
+diag_v1 <- data.frame(t=paste("t_",seq(1,10,1)),coerencia=diag_lda_v1$topic_coherence,exclusividade=diag_lda_v1$topic_exclusivity)
+
+
+diag_v1 %>% 
+  ggplot(aes(x=t,y=coerencia,group = 1))+
+  geom_point()+
+   geom_line()
+
+diag_v1 %>% 
+  ggplot(aes(x=factor(t),y=exclusividade,group = 1))+
+  geom_point()+
+   geom_line()
+
+```
+```{r}
+
+library(topicdoc)
+diag_lda_v1 <- topic_diagnostics(
+              lda_v1,
+              expectativa_dtm)
+
+y <- data.frame(coherence=mean(diag_lda_v1$topic_coherence),exclusivity=mean(diag_lda_v1$topic_exclusivity));y
+```
+
+
+# Estimação da Modelagem de Tópicos - Package topicmodels -----------------------
+```{r lda_v1}
+#Modelo1 k=10
+library(topicmodels)
+lda_v1<-LDA(x = expectativa_dtm,
+            k=10,
+            method = "Gibbs",
+            control = list(
+            # Parameter specifies the prior distribution of topics over documents - ALPHA
+            # default = 0.1  
+            alpha = 0.1,
+            #Parameter specifies the parameter of the prior distribution of the term distribution over topics - BETA
+             # default = 0.1
+            delta = 0.1,
+            # n interations 
+            # default = 2000
+            iter = 1000,
+            #random seed
+            seed=123))
+
+```
+
+
+# Model Results ----------------------------------------------
+```{r results}
+
+# Obtain words associated with each latent topic
+#terms(lda_v1, n = 10)
+terms_lda_v1 <- data.frame(topicmodels::get_terms(lda_v1, k = 10))
+print(terms_lda_v1)
+
+
+# Obter as probabilidades estimadas pelo modelo associadas a cada tópico - chamada de β ("beta") - Matriz documento-tópico
+lda_v1_result<-tidy(lda_v1,matrix="beta")
+
+# Visualização para verificar quais são os 10 termos mais "comuns" de cada tópico, conforme abaixo:
+
+lda_v1_result %>%
+      group_by(topic) %>%
+      slice_max(beta, n = 5) %>%
+      ungroup() %>%
+      arrange(topic, -beta) %>%
+      mutate(term = reorder_within(term, beta, topic)) %>%
+      ggplot() +
+      aes(x = beta, y = term, fill = factor(topic)) +
+      geom_col(show.legend = FALSE) +
+      facet_wrap(~topic, scales = "free") +
+      scale_y_reordered() +
+      labs(title = "")
+
+# Cria dataframe no qual é atribuído o tópico mais frequente para cada registro
+topic_doc_v1<- as.data.frame(get_topics(lda_v1)) %>% #Extract most likely terms or topics.
+              mutate(id = row_number()) %>% #pega o número do registro
+  set_names(c("Topico","id")) %>% #renomeia colunas
+  select(id,Topico)#ordena colunas
+
+topic_doc_v2<- as.data.frame(get_topics(lda_v1))  #Extract most likely terms or topics.
+
+topic_doc_v2$rotulo <- rownames(a) #pega o número do registro
+
+topic_doc_v2<-topic_doc_v2 %>% 
+  rename(Topico = "get_topics(lda_v1)",id = "rotulo")  
+
+topic_doc_v2$id<-as.numeric(topic_doc_v2$id)
+
+
+
+
+#Verificando frequência dos tópicos mais frequentes nos documentos no corpus
+topic_doc_v1 %>% 
+  ggplot()+
+  geom_bar(aes(Topico))+
+  scale_x_continuous(breaks=seq(1,10,1))+
+  xlab("Tópicos")+
+  labs(x = "Topicos", 
+       y = "N_documentos",
+       title = "")+
+  theme(text = element_text(size = 16))+
+  theme_bw()
+
+
+a <- table(topic_doc_v1$Topico)
+b <- prop.table(a)
+rbind(round(a,0),round(b,3))
+```
+
+
+# Inserção dos tópicos no arquivo com respostas
+```{r}
+df_topicos <- base_reduzida %>% 
+              left_join(topic_doc_v1, by = join_by(line == id))
+
+df_topicos %>% 
+  filter(Topico==10) %>% 
+    select(text)
+
+#Versão com base com nova atribuição de rowname
+df_topicos2 <- base_reduzida %>% 
+              left_join(topic_doc_v2, by = join_by(line == id))
+
+df_topicos2 %>% 
+  filter(Topico==1) %>% 
+    select(text)
+
+
+
+# Criação da variável de agregação temática
+
+df_topicos <- df_topicos %>% 
+              mutate(tema = case_when(Topico == 1 ~ 3,
+                                      Topico == 2 ~ 3,
+                                      Topico == 3 ~ 1,
+                                      Topico == 4 ~ 4,
+                                      Topico == 5 ~ 4,
+                                      Topico == 6 ~ 3,
+                                      Topico == 7 ~ 2,
+                                      Topico == 8 ~ 1,
+                                      Topico == 9 ~ 3,
+                                      Topico == 10 ~ 2
+                                      ))
+
+
+
+```
+
+
+
+# Agrupamento de tópicos - dendograma
+
+
+```{r dendograma}
+
+library(textmineR)
+
+#Matriz topico-termo (matrix beta)
+#topic_term_matrix <- posterior(lda_v1)$terms
+m_topic_term <- as.matrix(exp(lda_v1@beta))
+
+#Gráfico do artigo
+topic_linguistic_dist <-textmineR::CalcHellingerDist(as.matrix(m_topic_term))
+hclust <- hclust(as.dist(topic_linguistic_dist), "ward.D")
+hclust$labels <- paste("t_",seq(1,10,1))
+plot(hclust,xlab = "",sub="",ylab = "Altura", main = "")
+abline(h=0.672, col= "red", lty = 2)
+# Adicionar retângulos para os clusters
+#rect.hclust(hclust, k = 4, border = "darkblue")
+
+
+# Adicionar retângulos para os clusters
+rect_clusters <- rect.hclust(hclust, k = 4, border = "darkblue")  # k define 4 clusters
+
+#NÃO DEU CERTO
+# Adicionar nomes dentro de cada cluster
+cluster_names <- c("Cluster 1", "Cluster 2", "Cluster 3", "Cluster 4")
+# Iterar sobre cada cluster e adicionar o nome no centro
+# Calcular as posições médias dos rótulos, evitando sobreposição
+for (i in seq_along(rect_clusters)) {
+  # Obter as posições dos elementos no cluster
+  cluster_elements <- rect_clusters[[i]]
+  
+  # Calcular a posição central X e ajustar dinamicamente
+  x_pos <- mean(cluster_elements)  # Centro do cluster no eixo X
+  y_pos <- max(hclust$height) * 0.1  # Posição Y logo abaixo do dendrograma
+
+  # Adicionar o nome do cluster no gráfico
+  text(x = x_pos, y = y_pos, labels = cluster_names[i], 
+       col = "blue", cex = 1.2, font = 2)
+}
+
+
+# Dendograma ggplot
+
+# Teste
+library(ggdendro)
+dend <- as.dendrogram(hclust)
+# # Convert the dendrogram to a data frame
+dend_data <- dendro_data(dend)
+
+# # Plot dendrogram using ggplot2
+ ggplot(segment(dend_data)) +
+   geom_segment(aes(x = x, y = y, xend = xend, yend = yend)) +
+   geom_hline(yintercept = .65, linetype = "dashed", color = "red") +
+   theme_bw() +
+   ylim(.50,.80)+
+   labs(title = "Dendrogram with Horizontal Line",
+        x = "Topicos",
+        y = "Altura")+
+  geom_text(data = label(dend_data), 
+            aes(x = x, y = y, label = label), 
+            size = 3)
+ # Teste
+library(factoextra)
+ fviz_dend(dend, 
+           cex = 1.2, 
+           ylim=c(0,.8),
+           rect_border = "gray",
+          k = 4, horiz = F, 
+          k_colors = "black",
+          rect_lty = ,
+          rect = TRUE)
+ # Teste
+ dend_graf<-fviz_dend(dend,k = 4, 
+           cex = 0.8, horiz = TRUE,
+           k_colors = "jco",
+           ylab="Altura",
+          
+          rect = TRUE,
+          rect_border = "jco",
+          rect_fill = TRUE,
+                    main="")
+ 
+ 
+ dend_graf+
+ coord_cartesian(xlim = c(0, 0.8))
+ 
+ # Teste
+p<-fviz_dend(dend,k = 4, 
+           cex = 0.8, horiz = TRUE,
+           k_colors = "jco",
+           ylab="Altura",
+           ylim=c(0,0.8),
+          rect = TRUE,
+          rect_border = "jco",
+          rect_fill = TRUE,
+                    main="")
+ p + 
+  theme(axis.text.y = element_blank(),   # Remove valores no eixo Y
+        axis.ticks.y = element_blank(),  # Remove ticks do eixo Y
+        axis.title.y = element_blank())  # Remove o título "Altura"
+ 
+```
+
+
